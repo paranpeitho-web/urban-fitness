@@ -807,7 +807,7 @@ async function applyImages() {
 
   // _data/slides/*.yml — 히어로 롤링 배너
   // Preview uses the checked-out branch files; production keeps existing CMS integration.
-  const isPreview = (location.hostname.includes('netlify.app') && location.hostname.includes('--')) || ['localhost','127.0.0.1'].includes(location.hostname);
+  const isPreview = (location.hostname.includes('netlify.app') && location.hostname.includes('--')) || location.hostname.includes('-git-feature-urban6-') || ['localhost','127.0.0.1'].includes(location.hostname);
   const slideData = await (async()=>{try{
     const root = isPreview ? '/_data/slides' : 'https://raw.githubusercontent.com/paranpeitho-web/urban-fitness/main/_data/slides';
     const names = isPreview ? ['slide-1-1.yml','slide-2.yml','slide-3.yml','slide-4.yml'] : await fetch('https://api.github.com/repos/paranpeitho-web/urban-fitness/contents/_data/slides?t='+Date.now()).then(r=>r.ok?r.json():[]).then(a=>Array.isArray(a)?a.filter(f=>f.name.endsWith('.yml')).map(f=>f.name):[]);
