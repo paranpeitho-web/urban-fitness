@@ -329,11 +329,11 @@
 </div>
 
 <!-- HERO -->
-<section id="hero" class="u6-current">
-  <div class="h-slide active u6-campaign" data-slide-url="/urban-6" style="background-image:url('/images/urban6/coaching.webp'),url('/images/87.webp')"></div>
+<section id="hero" class="u6-current u6-enabled">
+  <div class="h-slide active u6-campaign" data-slide-url="/urban-6" style="background-image:url('/images/urban6/banner.jpg'),url('/images/urban6/coaching.webp'),url('/images/87.webp')"></div>
   <div class="h-slide" style="background-image:url('/images/10.webp')"></div>
   <div class="h-slide" style="background-image:url('/images/70.webp')"></div>
-  <a class="u6-hero-link" href="/urban-6"><span class="u6-kicker">My Urban Plan</span><strong>THE URBAN <em>6</em></strong><span class="u6-slogan">6 Weeks. A Stronger Start.</span><span class="btn btn-lime">Discover Urban 6 →</span><small>Included with eligible memberships of 6 months or longer.</small></a>
+  <a class="u6-hero-link" href="/urban-6" aria-label="Discover The Urban 6 programme"><span class="u6-kicker">My Urban Plan</span><strong>THE URBAN <em>6</em></strong><span class="u6-slogan">6 Weeks. A Stronger Start.</span><span class="btn btn-lime">Discover Urban 6 →</span><small>Included with eligible memberships of 6 months or longer.</small></a>
   <div class="h-content"><div class="container">
     <div class="h-ey" data-cms="address-short">156 Chadwick Rd, Greerton, Tauranga</div>
     <div class="h-logo-big"><img src="images/urban-fit-logo-transparent.png" alt="Urban Fit Tauranga"></div>
@@ -551,15 +551,19 @@ setLink('mem-std',CMS.std);setLink('mem-stu',CMS.stu);setLink('mem-sen',CMS.sen)
 // Hero slider
 let slides=document.querySelectorAll('.h-slide'),hdots=document.querySelectorAll('.h-dot');
 let cur=0,ht;
-function goS(n){if(!slides.length)return;slides[cur]?.classList.remove('active');hdots[cur]?.classList.remove('active');cur=(n+slides.length)%slides.length;slides[cur].classList.add('active');hdots[cur]?.classList.add('active');document.getElementById('hero').classList.toggle('u6-current',slides[cur].classList.contains('u6-campaign'));}
+function syncCampaign(){const hero=document.getElementById('hero');hero.classList.toggle('u6-current',!!slides[cur]?.classList.contains('u6-campaign'));hero.classList.toggle('u6-artwork-current',!!slides[cur]?.classList.contains('u6-artwork-ready'));hero.classList.toggle('u6-enabled',Array.from(slides).some(el=>el.classList.contains('u6-campaign')));}
+function loadCampaignArtwork(el,url){const image=new Image();image.onload=()=>{el.classList.add('u6-artwork-ready');if(el.classList.contains('active'))syncCampaign();};image.src=url;}
+function goS(n){if(!slides.length)return;slides[cur]?.classList.remove('active');hdots[cur]?.classList.remove('active');cur=(n+slides.length)%slides.length;slides[cur].classList.add('active');hdots[cur]?.classList.add('active');syncCampaign();}
+loadCampaignArtwork(slides[0],'/images/urban6/banner.jpg');
 function bindHeroDots(){hdots.forEach(d=>d.addEventListener('click',()=>{clearInterval(ht);goS(+d.dataset.s);ht=setInterval(()=>goS(cur+1),5000);}));}bindHeroDots();
-let tx=0;
+let tx=0,suppressHeroClickUntil=0;
 document.getElementById('hero').addEventListener('touchstart',e=>{tx=e.touches[0].clientX;},{passive:true});
-document.getElementById('hero').addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-tx;if(Math.abs(dx)>50){clearInterval(ht);goS(dx<0?cur+1:cur-1);ht=setInterval(()=>goS(cur+1),5000);}},{passive:true});
+document.getElementById('hero').addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-tx;if(Math.abs(dx)>50){suppressHeroClickUntil=Date.now()+350;clearInterval(ht);goS(dx<0?cur+1:cur-1);ht=setInterval(()=>goS(cur+1),5000);}},{passive:true});
 ht=setInterval(()=>goS(cur+1),5000);
 
 // 히어로 배너 클릭 이동
 document.getElementById('hero').addEventListener('click', e => {
+  if(Date.now()<suppressHeroClickUntil){e.preventDefault();e.stopPropagation();return;}
   if (e.target.closest('.h-dot, .btn, a, button')) return;
   const activeSlide = document.querySelector('.h-slide.active');
   const url = activeSlide && activeSlide.dataset.slideUrl;
@@ -803,7 +807,7 @@ async function applyImages() {
 
   // _data/slides/*.yml — 히어로 롤링 배너
   // Preview uses the checked-out branch files; production keeps existing CMS integration.
-  const isPreview = location.hostname.includes('netlify.app') && location.hostname.includes('--');
+  const isPreview = (location.hostname.includes('netlify.app') && location.hostname.includes('--')) || ['localhost','127.0.0.1'].includes(location.hostname);
   const slideData = await (async()=>{try{
     const root = isPreview ? '/_data/slides' : 'https://raw.githubusercontent.com/paranpeitho-web/urban-fitness/main/_data/slides';
     const names = isPreview ? ['slide-1-1.yml','slide-2.yml','slide-3.yml','slide-4.yml'] : await fetch('https://api.github.com/repos/paranpeitho-web/urban-fitness/contents/_data/slides?t='+Date.now()).then(r=>r.ok?r.json():[]).then(a=>Array.isArray(a)?a.filter(f=>f.name.endsWith('.yml')).map(f=>f.name):[]);
@@ -816,9 +820,10 @@ async function applyImages() {
       slides.forEach(el=>el.remove()); dots.replaceChildren();
       slideData.forEach((d,i)=>{
         const el=document.createElement('div');el.className='h-slide';
-        const campaign=d.url==='/urban-6' && d.image==='/images/urban6/coaching.webp';
+        const campaign = /^\/urban-6\/?$/.test(d.url || '') && (d.image==='/images/urban6/banner.jpg' || d.image==='/images/urban6-banner.jpg' || d.image==='/images/urban6/coaching.webp');
         if(campaign)el.classList.add('u6-campaign');
-        el.style.backgroundImage=campaign?"url('/images/urban6/coaching.webp'),url('/images/87.webp')":'url('+JSON.stringify(d.image)+')';
+        el.style.backgroundImage='url('+JSON.stringify(d.image)+')'+(campaign?",url('/images/urban6/coaching.webp'),url('/images/87.webp')":"");
+        if(campaign && d.image!=='/images/urban6/coaching.webp')loadCampaignArtwork(el,d.image);
         el.dataset.slideUrl=d.url&&d.url!=='#'?d.url:'';el.dataset.slideNewTab=d.new_tab?'true':'false';
         hero.insertBefore(el,hero.firstChild);
         const dot=document.createElement('button');dot.className='h-dot';dot.dataset.s=i;dot.setAttribute('aria-label','Slide '+(i+1));dots.append(dot);
